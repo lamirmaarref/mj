@@ -1,0 +1,243 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+
+local taskHandles = {}
+
+local function showNotification(title, state)
+    game.StarterGui:SetCore("SendNotification", {
+        Title = title,
+        Text = state and "✅ ON" or "❌ OFF",
+        Duration = 1
+    })
+end
+
+-- ==================== FEATURES ====================
+
+local function headlockFeature(state)
+    showNotification("Headlock", state)
+    if state then
+        taskHandles.headlock = task.spawn(function()
+            local mainKeys = ReplicatedStorage:WaitForChild("events"):WaitForChild("MainKeys")
+            while true do
+                pcall(function()
+                    mainKeys:FireServer("DamageTool")
+                end)
+                task.wait(0.08)
+            end
+        end)
+    else
+        if taskHandles.headlock then 
+            task.cancel(taskHandles.headlock) 
+            taskHandles.headlock = nil 
+        end
+    end
+end
+
+local function autoStompFeature(state)
+    showNotification("Auto Stomp", state)
+    if state then
+        taskHandles.stomp = task.spawn(function()
+            local humanoid = char:WaitForChild("Humanoid")
+            local animator = humanoid:WaitForChild("Animator")
+            local stompAnim = Instance.new("Animation")
+            stompAnim.AnimationId = "rbxassetid://16069201225"
+            local track = animator:LoadAnimation(stompAnim)
+            track.Looped = false
+
+            local mainKeys = ReplicatedStorage:WaitForChild("events"):WaitForChild("MainKeys")
+          
+            while true do
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    for _, otherPlayer in pairs(Players:GetPlayers()) do
+                        if otherPlayer ~= player and otherPlayer.Character then
+                            local otherHrp = otherPlayer.Character:FindFirstChild("HumanoidRootPart")
+                            if otherHrp then
+                                local dist = (hrp.Position - otherHrp.Position).Magnitude
+                                if dist < 8 and hrp.Position.Y > otherHrp.Position.Y + 2 then
+                                    track:Play()
+                                    mainKeys:FireServer("Stomp")
+                                    task.wait(5)
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+                task.wait(0.2)
+            end
+        end)
+    else
+        if taskHandles.stomp then 
+            task.cancel(taskHandles.stomp) 
+            taskHandles.stomp = nil 
+        end
+    end
+end
+
+local function autoEscapeFeature(state)
+    showNotification("Auto Escape", state)
+    if state then
+        taskHandles.autoescape = task.spawn(function()
+            local ev = ReplicatedStorage:WaitForChild("events"):WaitForChild("ValueChange")
+            while true do
+                pcall(function()
+                    local success, escaped = pcall(function()
+                        return char and char:FindFirstChild("Player")
+                            and char.Player:FindFirstChild("Damages")
+                            and char.Player.Damages:FindFirstChild("values")
+                            and char.Player.Damages.values:FindFirstChild("DamageTool")
+                            and char.Player.Damages.values.DamageTool:FindFirstChild("Escaped")
+                    end)
+                    if success and escaped then
+                        ev:FireServer(escaped, true)
+                    end
+                end)
+                task.wait()
+            end
+        end)
+    else
+        if taskHandles.autoescape then
+            task.cancel(taskHandles.autoescape)
+            taskHandles.autoescape = nil
+        end
+    end
+end
+
+local function autoPushFeature(state)
+    showNotification("Auto Push", state)
+    if state then
+        taskHandles.push = task.spawn(function()
+            local mainKeys = ReplicatedStorage:WaitForChild("events"):WaitForChild("MainKeys")
+            while true do
+                pcall(function()
+                    mainKeys:FireServer("Push")
+                end)
+                task.wait(0.6)
+            end
+        end)
+    else
+        if taskHandles.push then 
+            task.cancel(taskHandles.push) 
+            taskHandles.push = nil 
+        end
+    end
+end
+
+-- ==================== COMPACT MOBILE GUI ====================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CompactCombatGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 260, 0, 280)  -- Smaller size
+MainFrame.Position = UDim2.new(1, -280, 0.1, 0)  -- Top right
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+-- Top Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 40)
+TopBar.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+TopBar.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -80, 1, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Combat"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Font = Enum.Font.GothamBold
+Title.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(170, 40, 40)
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.TextSize = 16
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.Parent = TopBar
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui.Enabled = not ScreenGui.Enabled
+end)
+
+-- Scrolling Area
+local Scrolling = Instance.new("ScrollingFrame")
+Scrolling.Size = UDim2.new(1, -16, 1, -50)
+Scrolling.Position = UDim2.new(0, 8, 0, 45)
+Scrolling.BackgroundTransparency = 1
+Scrolling.ScrollBarThickness = 4
+Scrolling.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 6)
+UIListLayout.Parent = Scrolling
+
+local function createCompactToggle(name, callback)
+    local ToggleFrame = Instance.new("Frame")
+    ToggleFrame.Size = UDim2.new(1, 0, 0, 48)  -- Smaller height
+    ToggleFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    ToggleFrame.Parent = Scrolling
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.6, 0, 1, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = "  " .. name
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.TextSize = 15
+    Label.Font = Enum.Font.GothamSemibold
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = ToggleFrame
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0.35, 0, 0.75, 0)
+    Button.Position = UDim2.new(0.62, 0, 0.125, 0)
+    Button.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    Button.Text = "OFF"
+    Button.TextColor3 = Color3.fromRGB(255, 90, 90)
+    Button.TextSize = 14
+    Button.Font = Enum.Font.GothamBold
+    Button.Parent = ToggleFrame
+
+    local enabled = false
+
+    Button.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        if enabled then
+            Button.Text = "ON"
+            Button.TextColor3 = Color3.fromRGB(100, 255, 100)
+            Button.BackgroundColor3 = Color3.fromRGB(40, 85, 40)
+        else
+            Button.Text = "OFF"
+            Button.TextColor3 = Color3.fromRGB(255, 90, 90)
+            Button.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        end
+        callback(enabled)
+    end)
+end
+
+-- Add Toggles
+createCompactToggle("Headlock", headlockFeature)
+createCompactToggle("Auto Stomp", autoStompFeature)
+createCompactToggle("Auto Escape", autoEscapeFeature)
+createCompactToggle("Auto Push", autoPushFeature)
+
+Scrolling.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y + 20)
+
+print("Compact Mobile GUI Loaded!")
+
+player.CharacterAdded:Connect(function(newChar)
+    char = newChar
+end)
